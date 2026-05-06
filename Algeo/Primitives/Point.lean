@@ -92,36 +92,89 @@ namespace Point
       (arctan (y/x)) + π
     else
       arctan (y/x)
+
+  theorem hypot_pow_two_equals_sqNorm{p: Point}: (p.hypot: ℝ)^2 = p.sqNorm := by
+    unfold hypot sqNorm
+    simp only [coe_sqrt, NNReal.coe_mk]
+    apply sq_sqrt
+    positivity
+
 end Point
 
 def NZPoint := {p: Point // p ≠ 0}
 
-noncomputable def Point.ne_sub{a b: Point}(hne: b≠a): NZPoint :=
-  ⟨a-b, by exact Point.ne_iff_sub_not_eq_zero.mp hne⟩
+namespace Point
+  noncomputable def ne_sub{a b: Point}(hne: b≠a): NZPoint :=
+    ⟨a-b, by exact Point.ne_iff_sub_not_eq_zero.mp hne⟩
 
-noncomputable def Point.ne_sub1{a b: Point}(hne: a≠b): NZPoint :=
-  ⟨a-b, by
-    apply Point.ne_iff_sub_not_eq_zero.mp
-    exact Ne.symm hne⟩
+  noncomputable def ne_sub1{a b: Point}(hne: a≠b): NZPoint :=
+    ⟨a-b, by
+      apply Point.ne_iff_sub_not_eq_zero.mp
+      exact Ne.symm hne⟩
+end Point
 
 def Direction := {p: Point // p.sqNorm = 1}
 
 namespace NZPoint
+  noncomputable def sqNorm_pos(p: NZPoint): p.val.sqNorm > 0 := by
+    let ⟨p, hp⟩:= p
+    simp only [Point.sqNorm, gt_iff_lt]
+    by_contra h; apply hp
+    simp only [not_lt, nonpos_iff_eq_zero, ← NNReal.coe_eq_zero, NNReal.coe_mk] at h
+    rw [Point.mk.injEq, show Point.x 0 = 0 by rfl, show Point.y 0 = 0 by rfl]
+    rw [add_eq_zero_iff_of_nonneg] at h
+    and_intros
+    . apply eq_zero_of_pow_eq_zero h.1
+    . apply eq_zero_of_pow_eq_zero h.2
+    all_goals apply pow_two_nonneg
 
   noncomputable def toDirection(p: NZPoint): Direction :=
     let length := p.val.hypot.toReal
-    let p := p.val * (1 / length)
-    ⟨p, by sorry⟩
+    let retp := p.val * (1 / length)
+    ⟨retp, by
+      simp only [retp, Point.sqNorm, HMul.hMul]
+      simp only [Point.mul]
+      apply NNReal.eq
+      simp only [ne_eq, NNReal.coe_mk, NNReal.coe_one]
+      rw [mul_pow, div_pow, one_pow, mul_pow, div_pow, one_pow]
+      unfold length
+      rw [Point.hypot_pow_two_equals_sqNorm, ← add_mul]
+      rw [show (p.val.x ^ 2 + p.val.y ^ 2 = p.val.sqNorm) by
+        simp only [ne_eq, Point.sqNorm, NNReal.coe_mk]
+      ]
+      simp only [mul_one_div, ne_eq, div_self_eq_one₀]
+      have h := p.sqNorm_pos
+      positivity
+    ⟩
 
   noncomputable def toRadian(p: NZPoint): Radian :=
     p.val.toRadian
-
 end NZPoint
 
-namespace NZPoint
+namespace Direction
+  noncomputable def toNZPoint(d: Direction): NZPoint :=
+    ⟨d.val, by
+      have h := d.property
+      intro hz
+      rw [hz] at h
+      simp only [Point.sqNorm, ← NNReal.coe_inj, NNReal.coe_mk, NNReal.coe_one] at h
+      rw [show Point.x 0 = 0 by rfl, show Point.y 0 = 0 by rfl] at h
+      linarith
+    ⟩
+end Direction
 
 
-end NZPoint
+namespace Radian
+  noncomputable def toDirection(r: Radian): Direction :=
+    ⟨⟨r.cos, r.sin⟩, by
+      simp only [Point.sqNorm, Real.Angle.cos_sq_add_sin_sq, NNReal.mk_one]
+      rfl
+    ⟩
+
+  noncomputable def toNZPoint(r: Radian): NZPoint :=
+    r.toDirection.toNZPoint
+
+end Radian
 
 
 end Algeo
